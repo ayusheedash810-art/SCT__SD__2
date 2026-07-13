@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: games
+    description: Number-guessing game operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /games:
+    get:
+      operationId: listGames
+      tags: [games]
+      summary: List recent games
+      description: Returns the most recent games, newest first
+      responses:
+        "200":
+          description: List of games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
+    post:
+      operationId: createGame
+      tags: [games]
+      summary: Start a new game
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameInput"
+      responses:
+        "201":
+          description: Game created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+  /games/stats:
+    get:
+      operationId: getGameStats
+      tags: [games]
+      summary: Get aggregate stats across all games
+      responses:
+        "200":
+          description: Game stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameStats"
+  /games/{id}:
+    get:
+      operationId: getGame
+      tags: [games]
+      summary: Get a single game with its guesses
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+        "404":
+          description: Not found
+  /games/{id}/guesses:
+    post:
+      operationId: submitGuess
+      tags: [games]
+      summary: Submit a guess for a game
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuessInput"
+      responses:
+        "200":
+          description: Guess result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuessResult"
+        "400":
+          description: Invalid guess
+        "404":
+          description: Not found
 components:
   schemas:
     HealthStatus:
@@ -33,4 +127,116 @@ components:
           type: string
       required:
         - status
+    Guess:
+      type: object
+      required: [id, gameId, value, result, attemptNumber, createdAt]
+      properties:
+        id:
+          type: integer
+        gameId:
+          type: integer
+        value:
+          type: integer
+        result:
+          type: string
+          enum: [higher, lower, correct]
+        attemptNumber:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    Game:
+      type: object
+      required:
+        [
+          id,
+          min,
+          max,
+          maxAttempts,
+          attemptsUsed,
+          status,
+          createdAt,
+          finishedAt,
+          guesses,
+        ]
+      properties:
+        id:
+          type: integer
+        min:
+          type: integer
+        max:
+          type: integer
+        maxAttempts:
+          type: integer
+        attemptsUsed:
+          type: integer
+        status:
+          type: string
+          enum: [in_progress, won, lost]
+        target:
+          description: Only revealed once the game has finished
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: ["string", "null"]
+          format: date-time
+        guesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guess"
+    GameInput:
+      type: object
+      properties:
+        min:
+          type: integer
+          default: 1
+        max:
+          type: integer
+          default: 100
+        maxAttempts:
+          type: integer
+          default: 10
+    GuessInput:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: integer
+    GuessResult:
+      type: object
+      required: [guess, game]
+      properties:
+        guess:
+          $ref: "#/components/schemas/Guess"
+        game:
+          $ref: "#/components/schemas/Game"
+    GameStats:
+      type: object
+      required:
+        [
+          totalGames,
+          wins,
+          losses,
+          inProgress,
+          winRate,
+          bestAttempts,
+          averageAttemptsToWin,
+        ]
+      properties:
+        totalGames:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        inProgress:
+          type: integer
+        winRate:
+          type: number
+        bestAttempts:
+          type: ["integer", "null"]
+        averageAttemptsToWin:
+          type: ["number", "null"]
 
